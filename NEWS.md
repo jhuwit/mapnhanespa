@@ -1,4 +1,4 @@
-# mapnhanespa (development version)
+# mapnhanespa 0.5.0
 
 * New `map_nhanes_pa_zscores()` adds z-scores relative to the NHANES reference
   distribution for each stratum: a standard z-score using the unweighted

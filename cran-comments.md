@@ -6,4 +6,7 @@
 
 There are currently no reverse dependencies.
 ---
-New release, added new functions and output to the functions for more robust approach.
+New release adding z-scores relative to the NHANES reference distribution
+(standard and survey-weighted) via `map_nhanes_pa_zscores()`,
+`nhanes_pa_zscore()`, and `nhanes_pa_reference_stats()`. Existing results are
+unchanged.
