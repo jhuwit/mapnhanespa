@@ -228,6 +228,36 @@ nhanes_pa_quantile(
 If a study already has age categories, pass the column name through
 `age_category`.
 
+## Z-scores
+
+`map_nhanes_pa_zscores()` standardizes each value against the same
+NHANES reference stratum used for quantiles. It adds two columns: a
+standard z-score, using the unweighted mean and SD of the NHANES
+participants in the stratum, and a survey-weighted z-score, using the
+NHANES survey weights so the mean and SD estimate those of the US
+population:
+
+``` r
+map_nhanes_pa_zscores(study_data, id = "id")
+#>    id age    sex   measure   value age_category_pa_map nhanes_zscore
+#> 1 P01  25 Female      mims   15000             [20,30)    0.02880142
+#> 2 P02  62   Male ssl_steps    7500             [60,70)   -0.34183341
+#> 3 P03  84 Female        AC 1000000             [80,85)   -1.03821611
+#>   nhanes_zscore_weighted
+#> 1             0.07349114
+#> 2            -0.38582754
+#> 3            -1.02213205
+```
+
+Set `zscore_col = NULL` or `weighted_zscore_col = NULL` to keep only one
+of them. For a single value, use `nhanes_pa_zscore()` (survey-weighted
+by default; `weighted = FALSE` for the standard z-score). The reference
+means and SDs for every stratum are available from
+`nhanes_pa_reference_stats()`. Wave-specific, overall-stratum, and
+wear-time criterion options work as they do for quantiles. Many
+summaries are right-skewed, so a z-score of 0 is not the median; use
+quantiles for percentiles.
+
 ## Wear-time inclusion criteria
 
 By default, the NHANES reference includes participants with at least 3

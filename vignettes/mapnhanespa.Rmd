@@ -211,6 +211,55 @@ nhanes_pa_quantile(
 )
 ```
 
+## Z-scores
+
+Quantiles place a value within the NHANES distribution. A z-score instead
+measures how many standard deviations a value lies from the NHANES mean for
+the same stratum. `map_nhanes_pa_zscores()` uses the same arguments and
+strata as `map_nhanes_pa_quantiles()` and adds two z-scores:
+
+* `nhanes_zscore`, the standard z-score, `(value - mean) / sd`, using the
+  unweighted mean and standard deviation of the NHANES participants in the
+  stratum; and
+* `nhanes_zscore_weighted`, the survey-weighted z-score, using means and
+  standard deviations weighted by the NHANES survey weights. These estimate the
+  US population the stratum represents, and match the survey-weighted CDFs used
+  for quantiles.
+
+```{r}
+map_nhanes_pa_zscores(study_data, id = "id")
+```
+
+Either column can be renamed or dropped (set it to `NULL`), and the wave,
+overall-stratum, and wear-time criterion options work as for quantiles:
+
+```{r}
+map_nhanes_pa_zscores(study_data, id = "id", zscore_col = NULL,
+                      wave = "2013-2014")
+```
+
+For a single value, `nhanes_pa_zscore()` returns the survey-weighted z-score
+by default, or the standard z-score with `weighted = FALSE`:
+
+```{r}
+nhanes_pa_zscore(15000, age = 25, sex = "Female", measure = "mims")
+nhanes_pa_zscore(15000, age = 25, sex = "Female", measure = "mims",
+                 weighted = FALSE)
+```
+
+The reference statistics behind every z-score are returned by
+`nhanes_pa_reference_stats()`:
+
+```{r}
+stats <- nhanes_pa_reference_stats()
+stats[stats$measure == "PAXMTSM" & stats$gender == "Female", ]
+```
+
+Step and activity counts are right-skewed, so a z-score of 0 is not the median
+and z-scores should not be converted to percentiles with a normal
+distribution. Use quantiles for percentiles, or a log-scale summary such as
+`log10PAXMTSM` when an approximately symmetric scale is wanted.
+
 ## Age Categories
 
 Ages are mapped into NHANES CDF age categories:

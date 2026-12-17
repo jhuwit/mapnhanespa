@@ -69,72 +69,14 @@ map_nhanes_pa_quantiles <- function(data,
                                     quantile_col = "nhanes_quantile",
                                     min_wear_minutes = 1368,
                                     min_valid_days = 3) {
-  if (!is.data.frame(data)) {
-    stop("`data` must be a data frame.", call. = FALSE)
-  }
   criterion <- .resolve_wear_criterion(min_wear_minutes, min_valid_days)
-
-  required <- c(measure, value)
-  if (!is.null(id)) {
-    required <- c(required, id)
-  }
-  if (is.null(age_category) && !is.null(age)) {
-    required <- c(required, age)
-  } else if (!is.null(age_category)) {
-    required <- c(required, age_category)
-  }
-  if (!is.null(sex)) {
-    required <- c(required, sex)
-  }
-  if (!is.null(wave) && length(wave) == 1 && is.character(wave) && wave %in% names(data)) {
-    required <- c(required, wave)
-  }
-  missing_cols <- setdiff(unique(required), names(data))
-  if (length(missing_cols) > 0) {
-    stop(
-      "Missing required column(s): ",
-      paste(missing_cols, collapse = ", "),
-      call. = FALSE
-    )
-  }
-
-  out <- data
-  .warn_unmapped_measures(data[[measure]])
-  if (is.null(age_category) && !is.null(age)) {
-    .warn_ages_over_85(
-      data[[age]],
-      id = if (is.null(id)) NULL else data[[id]]
-    )
-  }
-  key <- data.frame(
-    .row_id = seq_len(nrow(data)),
-    measure = .standardize_measure(data[[measure]]),
-    value = data[[value]],
-    cat_age = if (is.null(age_category)) {
-      if (is.null(age)) {
-        rep("Overall", nrow(data))
-      } else {
-        nhanes_pa_age_category(data[[age]], warn = FALSE)
-      }
-    } else {
-      as.character(data[[age_category]])
-    },
-    gender = if (is.null(sex)) {
-      rep("Overall", nrow(data))
-    } else {
-      .standardize_gender(data[[sex]])
-    },
-    stringsAsFactors = FALSE
+  prep <- .nhanes_pa_prepare_strata(
+    data = data, id = id, age = age, sex = sex, measure = measure,
+    value = value, wave = wave, age_category = age_category
   )
-  out$age_category_pa_map <- key$cat_age
-
-  if (is.null(wave)) {
-    key$data_release_cycle <- NA_integer_
-    by_cols <- c("measure", "cat_age", "gender")
-  } else {
-    key$data_release_cycle <- .standardize_wave(.value_or_column(data, wave, nrow(data)))
-    by_cols <- c("measure", "data_release_cycle", "cat_age", "gender")
-  }
+  out <- prep$out
+  key <- prep$key
+  by_cols <- prep$by_cols
 
   cdf_table <- .nhanes_pa_cdf_table(
     by_wave = !is.null(wave),
@@ -317,6 +259,80 @@ nhanes_pa_age_category <- function(age, warn = TRUE) {
 }
 
 
+# Validate the columns of `data` and build one stratum key per row: the
+# standardized measure, NHANES age category, sex/gender, and (optionally) wave.
+# Shared by map_nhanes_pa_quantiles() and map_nhanes_pa_zscores().
+.nhanes_pa_prepare_strata <- function(data, id, age, sex, measure, value,
+                                      wave, age_category) {
+  if (!is.data.frame(data)) {
+    stop("`data` must be a data frame.", call. = FALSE)
+  }
+
+  required <- c(measure, value)
+  if (!is.null(id)) {
+    required <- c(required, id)
+  }
+  if (is.null(age_category) && !is.null(age)) {
+    required <- c(required, age)
+  } else if (!is.null(age_category)) {
+    required <- c(required, age_category)
+  }
+  if (!is.null(sex)) {
+    required <- c(required, sex)
+  }
+  if (!is.null(wave) && length(wave) == 1 && is.character(wave) && wave %in% names(data)) {
+    required <- c(required, wave)
+  }
+  missing_cols <- setdiff(unique(required), names(data))
+  if (length(missing_cols) > 0) {
+    stop(
+      "Missing required column(s): ",
+      paste(missing_cols, collapse = ", "),
+      call. = FALSE
+    )
+  }
+
+  out <- data
+  .warn_unmapped_measures(data[[measure]])
+  if (is.null(age_category) && !is.null(age)) {
+    .warn_ages_over_85(
+      data[[age]],
+      id = if (is.null(id)) NULL else data[[id]]
+    )
+  }
+  key <- data.frame(
+    .row_id = seq_len(nrow(data)),
+    measure = .standardize_measure(data[[measure]]),
+    value = data[[value]],
+    cat_age = if (is.null(age_category)) {
+      if (is.null(age)) {
+        rep("Overall", nrow(data))
+      } else {
+        nhanes_pa_age_category(data[[age]], warn = FALSE)
+      }
+    } else {
+      as.character(data[[age_category]])
+    },
+    gender = if (is.null(sex)) {
+      rep("Overall", nrow(data))
+    } else {
+      .standardize_gender(data[[sex]])
+    },
+    stringsAsFactors = FALSE
+  )
+  out$age_category_pa_map <- key$cat_age
+
+  if (is.null(wave)) {
+    key$data_release_cycle <- NA_integer_
+    by_cols <- c("measure", "cat_age", "gender")
+  } else {
+    key$data_release_cycle <- .standardize_wave(.value_or_column(data, wave, nrow(data)))
+    by_cols <- c("measure", "data_release_cycle", "cat_age", "gender")
+  }
+
+  list(out = out, key = key, by_cols = by_cols)
+}
+
 .evaluate_cdf <- function(cdf, value) {
   if (!is.function(cdf) || is.na(value)) {
     return(NA_real_)
@@ -326,7 +342,8 @@ nhanes_pa_age_category <- function(age, warn = TRUE) {
 
 # `criterion` is NULL for the default data (`nhanes_measure_data`) or a label
 # from `nhanes_pa_wear_criteria()$criterion`.
-.nhanes_pa_cdf_table <- function(by_wave = FALSE, keys = NULL, criterion = NULL) {
+.nhanes_pa_cdf_table <- function(by_wave = FALSE, keys = NULL, criterion = NULL,
+                                 build = TRUE) {
   if (is.null(keys)) {
     keys <- .nhanes_pa_cdf_keys(by_wave = by_wave, criterion = criterion)
   } else {
@@ -359,6 +376,9 @@ nhanes_pa_age_category <- function(age, warn = TRUE) {
 
   keys <- keys[stats::complete.cases(keys[, by_cols, drop = FALSE]), by_cols, drop = FALSE]
   keys <- unique(keys)
+  if (!build) {
+    return(keys)
+  }
 
   keys$cdf <- if (nrow(keys) == 0) {
     list()
@@ -445,6 +465,30 @@ nhanes_pa_age_category <- function(age, warn = TRUE) {
     return(.nhanes_pa_cache$get_cdf(key))
   }
 
+  data <- .nhanes_pa_stratum_data(
+    measure = measure,
+    cat_age = cat_age,
+    gender = gender,
+    data_release_cycle = data_release_cycle,
+    criterion = criterion
+  )
+
+  cdf <- if (nrow(data) == 0) {
+    NA_real_
+  } else {
+    run_cdf(data)
+  }
+
+  .nhanes_pa_cache$set_cdf(key, cdf)
+  cdf
+}
+
+# NHANES reference rows for one stratum, with the summary in `value`.
+.nhanes_pa_stratum_data <- function(measure,
+                                    cat_age,
+                                    gender,
+                                    data_release_cycle = NULL,
+                                    criterion = NULL) {
   if (is.null(criterion)) {
     data <- mapnhanespa::nhanes_measure_data
     data <- data[data$measure == measure, , drop = FALSE]
@@ -465,14 +509,7 @@ nhanes_pa_age_category <- function(age, warn = TRUE) {
     data <- data[data$gender == gender, , drop = FALSE]
   }
 
-  cdf <- if (nrow(data) == 0) {
-    NA_real_
-  } else {
-    run_cdf(data)
-  }
-
-  .nhanes_pa_cache$set_cdf(key, cdf)
-  cdf
+  data
 }
 
 # Rows of `nhanes_measure_data_wear_criteria` for one criterion. Never mixes

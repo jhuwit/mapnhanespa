@@ -1,3 +1,16 @@
+# mapnhanespa (development version)
+
+* New `map_nhanes_pa_zscores()` adds z-scores relative to the NHANES reference
+  distribution for each stratum: a standard z-score using the unweighted
+  NHANES mean and SD (`nhanes_zscore`) and a survey-weighted z-score using the
+  NHANES survey weights (`nhanes_zscore_weighted`). It supports the same
+  age, sex/gender, wave, and wear-time criterion options as
+  `map_nhanes_pa_quantiles()`.
+* New `nhanes_pa_zscore()` returns the z-score for a single value
+  (survey-weighted by default, or standard with `weighted = FALSE`).
+* New `nhanes_pa_reference_stats()` returns the unweighted and survey-weighted
+  NHANES means and SDs for every stratum.
+
 # mapnhanespa 0.4.0
 
 * Added support for alternative accelerometer wear-time inclusion criteria, so
